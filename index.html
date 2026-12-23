@@ -385,6 +385,80 @@ e.target.value='';
 
 $('month').addEventListener('change',loadMonth);
 loadSettings();loadMonth();
+const debtField = [
+  ['debtPayment','채무변제금액 (50% 수입 인정)']
+];
+
+const debtCard = document.createElement('div');
+debtCard.className = 'card';
+debtCard.innerHTML = `
+<h2 class="blue">채무변제</h2>
+<div id="debtFields"></div>
+<small>잉여금에는 영향을 주지 않으며 내 수입에 50% 반영됩니다.</small>
+`;
+
+$('expenseFields').parentElement.after(debtCard);
+
+makeFields(debtField,'debtFields');
+fields.push(...debtField);
+
+const originalCalc = calc;
+
+calc = function(r){
+  const c = originalCalc(r);
+  c.debt = num(r.debtPayment);
+  c.debtIncome = Math.round(c.debt / 2);
+  c.personal += c.debtIncome;
+  return c;
+};
+
+$('personal').nextElementSibling.textContent =
+'기본 월급 + 잉여금 배분액 + 채무변제금액 50%';
+
+const originalRender = render;
+
+render = function(){
+  originalRender();
+
+  const year = $('year').value;
+  const annual = Object.entries(db.records)
+    .filter(([m]) => m.startsWith(year))
+    .map(([m,r]) => calc(r));
+
+  const debt = annual.reduce(
+    (s,r) => s + r.debt, 0
+  );
+
+  const debtIncome = annual.reduce(
+    (s,r) => s + r.debtIncome, 0
+  );
+
+  const rows = $('yearStats').children;
+  const last = rows[rows.length-1];
+  if(last){
+    const share = annual.reduce(
+      (s,r) => s + r.personal-r.debtIncome,0
+    ) - Object.entries(db.records)
+      .filter(([m]) => m.startsWith(year))
+      .reduce((s,[m,r]) =>
+        s+num(r.salary??db.salary),0);
+
+    last.querySelector('b').textContent = won(share);
+  }
+
+  $('yearStats').insertAdjacentHTML('beforeend',`
+    <div class="row">
+      <span>연간 채무변제금액</span>
+      <b>${won(debt)}</b>
+    </div>
+    <div class="row">
+      <span>채무변제 수입 인정액</span>
+      <b>${won(debtIncome)}</b>
+    </div>
+  `);
+};
+
+loadMonth();
 </script>
 </body>
 </html>
