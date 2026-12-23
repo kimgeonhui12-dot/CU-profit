@@ -459,6 +459,58 @@ render = function(){
 };
 
 loadMonth();
+  const renderBeforeMonthFilter = render;
+
+render = function(){
+  renderBeforeMonthFilter();
+
+  const month = $('month').value;
+
+  const records = Object.entries(db.records)
+    .filter(([m]) => m <= month)
+    .sort((a,b) => a[0].localeCompare(b[0]))
+    .map(([m,r]) => ({m,...calc(r)}));
+
+  const profit = records.reduce(
+    (s,r) => s+r.profit,0
+  );
+
+  const personal = records.reduce(
+    (s,r) => s+r.personal,0
+  );
+
+  const adjustments = db.adjustments
+    .filter(a => !a.date ||
+      String(a.date).slice(0,7) <= month)
+    .reduce((s,a) => s+num(a.amount),0);
+
+  const total = num(db.initial)
+    + profit + adjustments;
+
+  paint('total',total,true);
+  paint('personalTotal',personal);
+  paint('average',records.length
+    ? personal/records.length : 0);
+
+  const target = Math.max(0,-db.initial);
+
+  const rate = target
+    ? Math.max(0,Math.min(100,
+      (total+target)/target*100))
+    : 0;
+
+  $('recovery').textContent = target
+    ? '회수율 '+rate.toFixed(1)+'%'
+    : '초기 회수 대상 없음';
+
+  $('progress').style.width = rate+'%';
+
+  $('remaining').textContent = total<0
+    ? '회복까지 '+won(-total)
+    : '누적 잉여금 '+won(total);
+};
+
+render();
 </script>
 </body>
 </html>
