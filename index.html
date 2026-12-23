@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10141e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>CU 수익관리</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10141e;color:#f1f5f9;font-family:system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding:18px 16px 100px}
+h1{font-size:25px;margin:12px 0 5px}
+h2{font-size:18px;margin:8px 0 18px}
+small,.muted{color:#94a3b8}
+.card{background:#1b2332;border:1px solid #293448;border-radius:18px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:#1b2332;border-radius:16px;padding:15px;min-width:0}
+.label{font-size:12px;color:#a8b5c8}
+.amount{font-size:clamp(17px,4.8vw,26px);font-weight:750;margin-top:9px;overflow-wrap:anywhere}
+.big{font-size:32px;font-weight:800;margin:10px 0}
+.green{color:#4ade80}
+.red{color:#fb7185}
+.blue{color:#60a5fa}
+label{display:block;color:#b9c4d5;font-size:14px;margin:15px 0 7px}
+input,select{width:100%;background:#10141e;border:1px solid #374151;border-radius:10px;color:white;padding:13px;font-size:16px}
+button{border:0;border-radius:11px;padding:14px;background:#293548;color:white;font-size:15px;font-weight:650;cursor:pointer}
+.primary{background:#7955db;width:100%;margin-top:15px}
+.danger{background:#642c3d;width:100%;margin-top:10px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#192131;border-top:1px solid #374151;display:flex;justify-content:center;padding:8px 0 env(safe-area-inset-bottom)}
+nav button{background:none;flex:1;max-width:150px;color:#a8b5c8;font-size:13px}
+nav button.active{color:#c4a5ff}
+.page{display:none}
+.page.active{display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #30394a;font-size:14px}
+.bar{height:9px;border-radius:8px;background:#4ade80;margin:5px 0}
+.bar2{background:#60a5fa}
+.progress{height:12px;background:#10141e;border-radius:8px;overflow:hidden;margin:12px 0}
+.progress div{height:100%;background:#4ade80}
+</style>
+</head>
+<body>
+<main>
+<h1><span style="color:#a78bfa">CU</span> 수익관리</h1>
+<small>편의점 운영 · 개인 수입 관리</small>
+
+<label>조회 월</label>
+<input type="month" id="month">
+
+<section id="home" class="page active">
+<div class="card">
+<div class="label">이번 달 내 월수입</div>
+<div class="big" id="personal"></div>
+<small>기본 월급 + 잉여금 배분액</small>
+</div>
+<div class="grid">
+<div class="tile"><div class="label">총수입</div><div class="amount" id="income"></div></div>
+<div class="tile"><div class="label">총지출</div><div class="amount" id="expense"></div></div>
+<div class="tile"><div class="label">이번 달 잉여금</div><div class="amount" id="profit"></div></div>
+<div class="tile"><div class="label">총 누적 잉여금</div><div class="amount" id="total"></div></div>
+<div class="tile"><div class="label">내 월평균 수입</div><div class="amount blue" id="average"></div></div>
+<div class="tile"><div class="label">내 누적 수입</div><div class="amount blue" id="personalTotal"></div></div>
+</div>
+<div class="card">
+<h2>투입자금 회수 현황</h2>
+<div id="recovery"></div>
+<div class="progress"><div id="progress"></div></div>
+<small id="remaining"></small>
+</div>
+<div class="card">
+<h2>최근 월별 수익</h2>
+<div id="chart"></div>
+</div>
+<button class="primary" onclick="show('entry')">월별 수입 · 지출 입력</button>
+</section>
+
+<section id="entry" class="page">
+<div class="card">
+<h2 class="green">수입</h2>
+<div id="incomeFields"></div>
+</div>
+<div class="card">
+<h2>지출</h2>
+<div id="expenseFields"></div>
+<small>인건비에는 본인 월급 포함</small>
+</div>
+<div class="card">
+<div class="row"><span>총수입</span><b id="previewIncome"></b></div>
+<div class="row"><span>총지출</span><b id="previewExpense"></b></div>
+<div class="row"><span>이번 달 잉여금</span><b id="previewProfit"></b></div>
+<div class="row"><span>내 월수입</span><b id="previewPersonal"></b></div>
+<button class="primary" onclick="saveMonth()">이번 달 기록 저장</button>
+<button class="danger" onclick="deleteMonth()">이번 달 기록 삭제</button>
+</div>
+</section>
+
+<section id="stats" class="page">
+<div class="card">
+<h2>연간 통계</h2>
+<select id="year" onchange="render()"></select>
+<div id="yearStats"></div>
+</div>
+<div class="card">
+<h2>월별 기록</h2>
+<div id="history"></div>
+</div>
+</section>
+
+<section id="settings" class="page">
+<div class="card">
+<h2>기본 설정</h2>
+<label>초기 누적 잉여금 (원)</label>
+<input id="initial" inputmode="text" placeholder="마이너스 입력 가능">
+<label>기본 월세 (원)</label>
+<input id="rent" inputmode="numeric">
+<label>기본 월급 (원)</label>
+<input id="salary" inputmode="numeric">
+<label>잉여금 배분율 (%)</label>
+<input id="ratio" type="number" min="0" max="100">
+<button class="primary" onclick="saveSettings()">설정 저장</button>
+</div>
+<div class="card">
+<h2>누적 잉여금 별도 조정</h2>
+<small>계약금, 시설투자 등 월별 영업 실적과 별도로 반영합니다.</small>
+<label>조정 금액 (원)</label>
+<input id="adjust" inputmode="text" placeholder="-1000000">
+<label>조정 사유</label>
+<input id="reason" placeholder="계약금 등">
+<button class="primary" onclick="addAdjust()">조정 내역 추가</button>
+<div id="adjustHistory"></div>
+</div>
+<div class="card">
+<h2>데이터 백업</h2>
+<p class="muted">브라우저 데이터를 삭제하면 기록이 사라질 수 있습니다. 정기적으로 백업하세요.</p>
+<button onclick="backup()">백업 파일 저장</button>
+<label>백업 파일 복구</label>
+<input type="file" accept=".json" onchange="restore(event)">
+</div>
+</section>
+</main>
+
+<nav>
+<button class="active" data-page="home" onclick="show('home')">홈</button>
+<button data-page="entry" onclick="show('entry')">수입·지출</button>
+<button data-page="stats" onclick="show('stats')">통계</button>
+<button data-page="settings" onclick="show('settings')">설정</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const key='cu-profit-v1';
+const defaults={initial:0,rent:4380000,salary:3000000,ratio:50,records:{},adjustments:[]};
+let db;
+try{db=JSON.parse(localStorage.getItem(key))||structuredClone(defaults)}
+catch(e){db=structuredClone(defaults)}
+
+const inputs=[
+['settlement','본사 최종 정산금'],
+['otherIncome','기타수입']
+];
+const expenses=[
+['rentCost','월세 (부가세 포함)'],
+['management','관리비'],
+['electric','전기세'],
+['labor','인건비'],
+['insurance','4대보험'],
+['tax','종합소득세 (5월)'],
+['tax2','종합소득세 중간예납 (11월)'],
+['otherCost','기타지출']
+];
+const fields=[...inputs,...expenses];
+const num=v=>Number(String(v??0).replace(/,/g,''))||0;
+const fmt=v=>Math.round(v).toLocaleString('ko-KR');
+const won=v=>fmt(v)+'원';
+const now=new Date();
+$('month').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+
+function persist(){
+try{localStorage.setItem(key,JSON.stringify(db));return true}
+catch(e){alert('저장 실패. 브라우저 저장 공간을 확인하세요.');return false}
+}
+
+function makeFields(arr,id){
+arr.forEach(([k,name])=>{
+let label=document.createElement('label');
+label.textContent=name;
+label.htmlFor=k;
+let input=document.createElement('input');
+input.id=k;
+input.inputMode='numeric';
+input.placeholder='0';
+input.addEventListener('input',preview);
+input.addEventListener('blur',()=>input.value=fmt(Math.max(0,num(input.value))));
+$(id).append(label,input);
+});
+}
+makeFields(inputs,'incomeFields');
+makeFields(expenses,'expenseFields');
+
+function calc(r){
+let income=inputs.reduce((s,[k])=>s+num(r[k]),0);
+let expense=expenses.reduce((s,[k])=>s+num(r[k]),0);
+let profit=income-expense;
+let personal=num(r.salary??db.salary)+Math.round(profit*num(r.ratio??db.ratio)/100);
+return {income,expense,profit,personal};
+}
+
+function read(){
+let r={salary:db.salary,ratio:db.ratio};
+fields.forEach(([k])=>r[k]=Math.max(0,num($(k).value)));
+return r;
+}
+
+function preview(){
+let c=calc(read());
+paint('previewIncome',c.income);
+paint('previewExpense',c.expense);
+paint('previewProfit',c.profit,true);
+paint('previewPersonal',c.personal,true);
+}
+
+function loadMonth(){
+let r=db.records[$('month').value]||{rentCost:db.rent};
+fields.forEach(([k])=>$(k).value=fmt(r[k]??0));
+preview();
+render();
+}
+
+function saveMonth(){
+if(!$('month').value)return alert('월을 선택하세요.');
+db.records[$('month').value]=read();
+if(persist()){render();show('home');alert('저장 완료');}
+}
+
+function deleteMonth(){
+if(confirm('선택한 월의 기록을 삭제할까요?')){
+delete db.records[$('month').value];
+persist();loadMonth();
+}
+}
+
+function paint(id,v,color=false){
+$(id).textContent=won(v);
+if(color){
+$(id).classList.remove('green','red');
+$(id).classList.add(v<0?'red':'green');
+}
+}
+
+function show(id){
+document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));
+document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+render();
+window.scrollTo(0,0);
+}
+
+function render(){
+let records=Object.entries(db.records).sort((a,b)=>a[0].localeCompare(b[0]));
+let all=records.map(([m,r])=>({m,...calc(r)}));
+let sum=(arr,k)=>arr.reduce((s,r)=>s+r[k],0);
+let current=db.records[$('month').value];
+let c=current?calc(current):{income:0,expense:0,profit:0,personal:0};
+let adjustments=db.adjustments.reduce((s,a)=>s+num(a.amount),0);
+let total=db.initial+sum(all,'profit')+adjustments;
+paint('income',c.income);
+paint('expense',c.expense);
+paint('profit',c.profit,true);
+paint('personal',c.personal,true);
+paint('total',total,true);
+paint('personalTotal',sum(all,'personal'));
+paint('average',all.length?sum(all,'personal')/all.length:0);
+if(!current){
+$('personal').textContent='미입력';
+$('profit').textContent='미입력';
+}
+let target=Math.max(0,-db.initial);
+let rate=target?Math.max(0,Math.min(100,(total+target)/target*100)):0;
+$('recovery').textContent=target?'회수율 '+rate.toFixed(1)+'%':'초기 회수 대상 없음';
+$('progress').style.width=rate+'%';
+$('remaining').textContent=total<0?'회복까지 '+won(-total):'누적 잉여금 '+won(total);
+
+let recent=all.slice(-6);
+let max=Math.max(1,...recent.flatMap(r=>[Math.abs(r.profit),Math.abs(r.personal)]));
+$('chart').innerHTML=recent.map(r=>`
+<div style="margin:16px 0">
+<small>${r.m}</small>
+<div class="${r.profit<0?'red':'green'}">잉여금 ${won(r.profit)}</div>
+<div class="bar" style="width:${Math.abs(r.profit)/max*100}%;background:${r.profit<0?'#fb7185':'#4ade80'}"></div>
+<div class="blue">내 수입 ${won(r.personal)}</div>
+<div class="bar bar2" style="width:${Math.abs(r.personal)/max*100}%"></div>
+</div>`).join('')||'<small>저장된 기록이 없습니다.</small>';
+
+let selected=$('year').value||$('month').value.slice(0,4);
+let years=[...new Set([selected,...all.map(r=>r.m.slice(0,4))])].sort().reverse();
+$('year').innerHTML=years.map(y=>`<option>${y}</option>`).join('');
+$('year').value=selected;
+let annual=all.filter(r=>r.m.startsWith(selected));
+let rows=[
+['기록 개월 수',annual.length+'개월'],
+['연간 총수입',won(sum(annual,'income'))],
+['연간 총지출',won(sum(annual,'expense'))],
+['연간 잉여금',won(sum(annual,'profit'))],
+['내 연간 수입',won(sum(annual,'personal'))],
+['내 월평균 수입',won(annual.length?sum(annual,'personal')/annual.length:0)],
+['내 잉여금 배분액',won(records.filter(([m])=>m.startsWith(selected)).reduce((s,[m,r])=>s+calc(r).personal-num(r.salary??db.salary),0))]
+];
+$('yearStats').innerHTML=rows.map(([k,v])=>`<div class="row"><span>${k}</span><b>${v}</b></div>`).join('');
+$('history').innerHTML=all.slice().reverse().map(r=>`
+<div class="row">
+<div><b>${r.m}</b><br><small>잉여금 ${won(r.profit)}</small><br><small>내 수입 ${won(r.personal)}</small></div>
+<button onclick="editMonth('${r.m}')">수정</button>
+</div>`).join('')||'<small>저장된 기록이 없습니다.</small>';
+renderAdjustments();
+}
+
+function editMonth(m){
+$('month').value=m;loadMonth();show('entry');
+}
+
+function loadSettings(){
+$('initial').value=fmt(db.initial);
+$('rent').value=fmt(db.rent);
+$('salary').value=fmt(db.salary);
+$('ratio').value=db.ratio;
+}
+
+function saveSettings(){
+db.initial=num($('initial').value);
+db.rent=Math.max(0,num($('rent').value));
+db.salary=Math.max(0,num($('salary').value));
+db.ratio=Math.max(0,Math.min(100,num($('ratio').value)));
+persist();loadSettings();loadMonth();
+alert('설정 저장 완료');
+}
+
+function addAdjust(){
+let amount=num($('adjust').value);
+if(!amount)return alert('조정 금액을 입력하세요.');
+db.adjustments.push({amount,reason:$('reason').value,date:new Date().toLocaleDateString('ko-KR')});
+persist();
+$('adjust').value='';$('reason').value='';
+render();
+}
+
+function renderAdjustments(){
+let box=$('adjustHistory');
+box.replaceChildren();
+db.adjustments.forEach((a,i)=>{
+let row=document.createElement('div');
+row.className='row';
+let span=document.createElement('span');
+span.textContent=a.date+' '+a.reason+' '+won(a.amount);
+let btn=document.createElement('button');
+btn.textContent='삭제';
+btn.onclick=()=>{
+if(confirm('조정 내역을 삭제할까요?')){
+db.adjustments.splice(i,1);persist();render();
+}};
+row.append(span,btn);box.append(row);
+});
+}
+
+function backup(){
+let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+let url=URL.createObjectURL(blob);
+let a=document.createElement('a');
+a.href=url;a.download='CU-수익관리-백업.json';a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+async function restore(e){
+try{
+let data=JSON.parse(await e.target.files[0].text());
+if(!data.records||!Array.isArray(data.adjustments)||!Number.isFinite(data.initial))throw Error();
+if(!confirm('현재 기록을 백업 파일로 교체할까요?'))return;
+db={...defaults,...data};
+persist();loadSettings();loadMonth();
+alert('복구 완료');
+}catch(err){alert('올바른 백업 파일이 아닙니다.')}
+e.target.value='';
+}
+
+$('month').addEventListener('change',loadMonth);
+loadSettings();loadMonth();
+</script>
+</body>
+</html>
