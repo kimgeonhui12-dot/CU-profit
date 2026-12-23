@@ -511,6 +511,241 @@ render = function(){
 };
 
 render();
+// CU 수익관리 업데이트 V4
+
+calc = function(r){
+  const income = inputs.reduce(
+    (s,[k])=>s+num(r[k]),0
+  );
+
+  const expense = expenses.reduce(
+    (s,[k])=>s+num(r[k]),0
+  );
+
+  const profit = income-expense;
+
+  const personalBase =
+    profit-num(r.otherIncome)+num(r.otherCost);
+
+  const share = Math.round(
+    personalBase*num(r.ratio??db.ratio)/100
+  );
+
+  const debt = num(r.debtPayment);
+  const debtIncome = Math.round(debt/2);
+
+  const personal =
+    num(r.salary??db.salary)+share+debtIncome;
+
+  return {
+    income,expense,profit,personal,
+    debt,debtIncome,share
+  };
+};
+
+$('personal').nextElementSibling.textContent =
+'기본 월급 + 배분액 + 채무변제 50% (기타수입·지출 제외)';
+
+const extraNotice = document.createElement('small');
+extraNotice.textContent =
+'기타수입과 기타지출은 개인 월수입에 반영되지 않습니다.';
+
+$('incomeFields').parentElement.append(extraNotice);
+
+const adjustMonthLabel = document.createElement('label');
+adjustMonthLabel.textContent = '조정금 적용 월';
+
+const adjustMonthInput = document.createElement('input');
+adjustMonthInput.type = 'month';
+adjustMonthInput.id = 'adjustMonth';
+adjustMonthInput.value = $('month').value;
+
+$('adjust').previousElementSibling.before(
+  adjustMonthLabel,adjustMonthInput
+);
+
+function adjustmentMonth(a){
+  if(a.month && /^\d{4}-\d{2}$/.test(a.month)){
+    return a.month;
+  }
+
+  const match = String(a.date||'').match(
+    /(\d{4})\D+(\d{1,2})/
+  );
+
+  if(match){
+    return match[1]+'-'+
+      match[2].padStart(2,'0');
+  }
+
+  return '';
+}
+
+addAdjust = function(){
+  const amount = num($('adjust').value);
+  const month = $('adjustMonth').value;
+
+  if(!amount){
+    return alert('조정 금액을 입력하세요.');
+  }
+
+  if(!month){
+    return alert('적용 월을 선택하세요.');
+  }
+
+  db.adjustments.push({
+    amount,
+    month,
+    reason:$('reason').value,
+    date:new Date().toLocaleDateString('ko-KR')
+  });
+
+  persist();
+
+  $('adjust').value='';
+  $('reason').value='';
+
+  render();
+  alert('조정 내역 저장 완료');
+};
+
+renderAdjustments = function(){
+  const box = $('adjustHistory');
+  box.replaceChildren();
+
+  db.adjustments.forEach((a,i)=>{
+    const card = document.createElement('div');
+    card.style.padding='15px 0';
+    card.style.borderBottom='1px solid #30394a';
+
+    const title = document.createElement('div');
+    title.textContent =
+      (a.reason||'별도 조정')+' : '+won(a.amount);
+
+    title.className =
+      num(a.amount)<0?'red':'green';
+
+    const label = document.createElement('label');
+    label.textContent='적용 월';
+
+    const monthInput =
+      document.createElement('input');
+
+    monthInput.type='month';
+    monthInput.value=adjustmentMonth(a);
+
+    monthInput.onchange=()=>{
+      if(!monthInput.value)return;
+      a.month=monthInput.value;
+      persist();
+      render();
+    };
+
+    const del = document.createElement('button');
+    del.textContent='삭제';
+    del.style.marginTop='10px';
+
+    del.onclick=()=>{
+      if(confirm('조정 내역을 삭제할까요?')){
+        db.adjustments.splice(i,1);
+        persist();
+        render();
+      }
+    };
+
+    card.append(title,label,monthInput,del);
+    box.append(card);
+  });
+};
+
+const renderV4Base = render;
+
+render = function(){
+  renderV4Base();
+
+  const month = $('month').value;
+
+  const records = Object.entries(db.records)
+    .filter(([m])=>m<=month)
+    .sort((a,b)=>a[0].localeCompare(b[0]))
+    .map(([m,r])=>({m,...calc(r)}));
+
+  const profit = records.reduce(
+    (s,r)=>s+r.profit,0
+  );
+
+  const personal = records.reduce(
+    (s,r)=>s+r.personal,0
+  );
+
+  const adjustments = db.adjustments
+    .filter(a=>{
+      const m=adjustmentMonth(a);
+      return !m||m<=month;
+    })
+    .reduce((s,a)=>s+num(a.amount),0);
+
+  const total =
+    num(db.initial)+profit+adjustments;
+
+  paint('total',total,true);
+  paint('personalTotal',personal);
+
+  paint('average',records.length
+    ?personal/records.length:0);
+
+  const target=Math.max(0,-db.initial);
+
+  const rate=target
+    ?Math.max(0,Math.min(100,
+      (total+target)/target*100))
+    :0;
+
+  $('recovery').textContent=target
+    ?'회수율 '+rate.toFixed(1)+'%'
+    :'초기 회수 대상 없음';
+
+  $('progress').style.width=rate+'%';
+
+  $('remaining').textContent=total<0
+    ?'회복까지 '+won(-total)
+    :'누적 잉여금 '+won(total);
+
+  const recent=records.slice(-6);
+
+  const max=Math.max(
+    1,...recent.flatMap(r=>[
+      Math.abs(r.profit),
+      Math.abs(r.personal)
+    ])
+  );
+
+  $('chart').innerHTML=recent.map(r=>`
+    <div style="margin:16px 0">
+    <small>${r.m}</small>
+    <div class="${r.profit<0?'red':'green'}">
+    잉여금 ${won(r.profit)}
+    </div>
+    <div class="bar" style="
+      width:${Math.abs(r.profit)/max*100}%;
+      background:${r.profit<0?'#fb7185':'#4ade80'}
+    "></div>
+    <div class="blue">
+    내 수입 ${won(r.personal)}
+    </div>
+    <div class="bar bar2" style="
+      width:${Math.abs(r.personal)/max*100}%
+    "></div>
+    </div>
+  `).join('')||
+  '<small>저장된 기록이 없습니다.</small>';
+};
+
+$('month').addEventListener('change',()=>{
+  $('adjustMonth').value=$('month').value;
+});
+
+loadMonth();
 </script>
 </body>
 </html>
