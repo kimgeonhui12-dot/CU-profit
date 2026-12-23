@@ -42,8 +42,6 @@ nav button.active{color:#c4a5ff}
 .progress div{height:100%;background:#4ade80}
 </style>
 </head>
-<body>
-<main>
 <h1><span style="color:#a78bfa">CU</span> 수익관리</h1>
 <small>편의점 운영 · 개인 수입 관리</small>
 
@@ -746,6 +744,34 @@ $('month').addEventListener('change',()=>{
 });
 
 loadMonth();
+// CU 수익관리 V5 - 부가세 잉여금
+const vatField = [
+  ['vatProfit', '부가세 잉여금']
+];
+
+makeFields(vatField, 'incomeFields');
+fields.push(...vatField);
+
+const calcV4 = calc;
+
+calc = function(r){
+  const c = calcV4(r);
+  const vat = num(r.vatProfit);
+
+  c.income += vat;
+  c.profit += vat;
+  c.personal += Math.round(vat / 2);
+
+  return c;
+};
+
+$('personal').nextElementSibling.textContent =
+'기본 월급 + 배분액 + 채무변제 50% + 부가세 잉여금 50%';
+
+loadMonth();
 </script>
 </body>
 </html>
+
+<body>
+<main>
