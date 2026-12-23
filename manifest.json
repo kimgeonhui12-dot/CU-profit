@@ -1,0 +1,17 @@
+{
+  "name": "CU 수익관리",
+  "short_name": "CU 수익관리",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10141e",
+  "theme_color": "#10141e",
+  "icons": [
+    {
+      "src": "./1798029033219.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
